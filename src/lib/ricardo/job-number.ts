@@ -8,9 +8,11 @@
  * The SQL side of this lives in erp_job_financials() on the Ricardo project.
  */
 
-// Ricardo-brand prefixes only (RNL* cities, REB* cities, ANZ, LKO). LT jobs
-// ("4630", "LTR&ML-343", "BH - 180") must not trigger a CRM lookup.
-const RICARDO_PREFIX = /^(RNL|REB|ANZ|LKO)/;
+// Ricardo-brand prefixes only (RNL* cities, REB* cities, ANZ, LKO, PUNE). LT
+// jobs ("4630", "LTR&ML-343", "BH - 180") must not trigger a CRM lookup.
+// When the Ricardo CRM gets a city whose prefix fits none of these, add it
+// here or the ERP refuses its jobs as "not a CRM job number" (PUNE did, 2026-11-23).
+const RICARDO_PREFIX = /^(RNL|REB|ANZ|LKO|PUNE$)/;
 
 export function ricardoKeyOf(
   jobNumber: string | null | undefined,

@@ -22,5 +22,9 @@ export function ltCrmKeyOf(
   if (m) return `${m[1]}|${m[2]}`;
   m = s.match(/^([A-Z]{2})-0*(\d+)$/);
   if (m && FOREIGN_PREFIX.has(m[1])) return `${m[1]}|${m[2]}`;
+  // The CRM's "LT-R&ML" office. Only the exact CRM spelling counts: the
+  // legacy ERP form "LTR&ML-342" predates these CRM jobs and must not match.
+  m = s.match(/^(LT-R&ML)-0*(\d+)$/);
+  if (m) return `${m[1]}|${m[2]}`;
   return null;
 }

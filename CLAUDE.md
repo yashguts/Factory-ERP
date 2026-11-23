@@ -740,7 +740,8 @@ Don't add new code that reads or writes `lookup_key` for display — use
 - Both use Excel parsers under `lib/import/`
 
 ### Ricardo CRM financial feed (job detail)
-- Ricardo-brand jobs (job_number starting `RNL`/`REB`/`ANZ`/`LKO`) show a
+- Ricardo-brand jobs (job_number starting `RNL`/`REB`/`ANZ`/`LKO`, or the
+  `PUNE` city) show a
   "Ricardo CRM" panel on `/jobs/[id]`: contract value, transport scope
   (Customer scope vs company mode + amount/TBD), received (approved) +
   pending-approval sums, job Audited badge, collapsible payment history.
