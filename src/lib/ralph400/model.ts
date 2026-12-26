@@ -90,6 +90,24 @@
      * Sheet "TRIAL" in that workbook is a separate experiment (a 985 x 985
        shaft, "COLUMN EXTN", a 60 mm pit rule) and is NOT modelled.
 
+   Owner's workbook "RALPH 400 , R1000, BOM.xlsx", sheet "RALPH BOM"
+   (2026-12-26), applied on top. One new input:
+     * NEW INPUT C14 "ALL SHEET COVER" (YES/NO): no glass anywhere. The sheet
+       only blanks the four extension glass rows (F13:F16) on YES; it never
+       turns the replacement sheets on, nor touches the module panes (rows
+       63-68), so followed literally the glazed faces would be left open. Here
+       every face that loses its glass takes sheet by the existing cladding
+       rule: extension - 142 per level, 1062 + (2F - 1) x 1090 in the modules,
+       width = the face's own span. The overhead was sheet already.
+     * C14 = YES and C16 = YES contradict each other (checkInputs blocks it).
+     * NOT taken over: the new glazed-job rows 15/16 (back + front extension
+       glass at extension - 100) repeat panes the block in rows 95-107 already
+       sizes face by face (- 152 and - 140), and I63 likewise repeats the F95
+       pane. Each pane is listed once, at the block's size. Ask the owner.
+     * NOT taken over, slips: P13:T14 are row 15's formula dragged up (width
+       from C4, and "NO" when CWT=BACK, where the sides do have glass);
+       S8:S11 read C12 instead of C13. S8 did drop its -35, as here.
+
    App-only rule, NOT in the workbook: any cell that would carry a negative
    length or quantity reads "NO" instead. The sheet leaves those cells blank.
    See nn() below; this is the one place the app deliberately differs.
@@ -128,6 +146,8 @@ export interface Ralph400Inputs {
    * stays required; the UI calls it "CWT / rail side".
    */
   cwt: string;
+  /** C14 "ALL SHEET COVER": "YES" clads every face in sheet, no glass at all. */
+  allSheet: string;
   /** C16 "CWT & FRONT GLASS": "YES" glazes the counterweight face + front. */
   cwtFrontGlass: string;
   doorType: string; // carried for the job record; no sheet cell depends on it
@@ -147,6 +167,7 @@ export const DEFAULTS: Ralph400Inputs = {
   h4: 0,
   h5: 0,
   cwt: "BACK",
+  allSheet: "NO",
   cwtFrontGlass: "NO",
   doorType: "AT",
   doorOpening: "AT 700 R",
@@ -158,6 +179,7 @@ export const DEFAULTS: Ralph400Inputs = {
    D-locking door post, so no quantity depends on it. */
 export const OPTIONS = {
   cwt: ["BACK", "RIGHT", "LEFT"],
+  allSheet: ["NO", "YES"],
   cwtFrontGlass: ["NO", "YES"],
   doorType: ["AT", "ACO", "SWING", "MCD"],
   doorOpening: [
@@ -268,6 +290,9 @@ export const CWT_MOD_PANE = (MODULE_H - 304) / 2; // 1073
 
 const isNum = (v: unknown): v is number =>
   typeof v === "number" && isFinite(v);
+
+/** A YES/NO option cell. Blank (lists saved before the option existed) is NO. */
+export const isYes = (v?: string | null) => (v ?? "").trim().toUpperCase() === "YES";
 
 /** A pane size for a row description: "1111", or "1091.5" when it is not whole. */
 const fmtPane = (v: number) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10));
@@ -438,10 +463,13 @@ export function compute(inp: Ralph400Inputs, mode: Mode): Ralph400Result {
   const L = cwt === "LEFT",
     B = cwt === "BACK",
     R = cwt === "RIGHT";
+  /* C14: sheet on every face, no glass. Wins over C16 if both are set, though
+     checkInputs blocks that combination before a list is built. */
+  const allSheet = isYes(inp.allSheet);
   /* C16: glaze the counterweight face and the front instead of cladding them.
      Only meaningful once the counterweight side is known — every new row is
      measured off that face. */
-  const fullGlass = (inp.cwtFrontGlass ?? "").trim().toUpperCase() === "YES" && (L || B || R);
+  const fullGlass = !allSheet && isYes(inp.cwtFrontGlass) && (L || B || R);
   /** The counterweight face's own span: left/right run the depth, back the width. */
   const cwtSpan = L || R ? D - 200 : W - 200;
 
@@ -486,26 +514,28 @@ export function compute(inp: Ralph400Inputs, mode: Mode): Ralph400Result {
      row turns OFF. The front does the same, via the extra glass row below.
      The cladding rows keep their OVERHEAD cell either way — U17:V20 carry no
      C16 condition and the new block has no overhead row, so the headroom box
-     is sheet-clad on every job. */
+     is sheet-clad on every job.
+     On an all-sheet job (C14 = YES) every glass row turns off and every
+     cladding row turns on. */
   const glassOff = (isCwtFace: boolean) =>
     fullGlass && isCwtFace ? CWT_GLASS_OFF - GLASS_ALLOW : GLASS_OFF;
   const panelDefs: PanelDef[] = [
     {
       desc: "GLASS 6MM LEFT EXTN",
       off: glassOff(L),
-      skipWhen: L && !fullGlass,
+      skipWhen: allSheet || (L && !fullGlass),
       w: (k) => (strict && k === 4 ? null : D - 200 + GLASS_ALLOW), // T20 never created
     },
     {
       desc: "GLASS 6MM RIGHT EXTN",
       off: glassOff(R),
-      skipWhen: R && !fullGlass,
+      skipWhen: allSheet || (R && !fullGlass),
       w: () => D - 200 + GLASS_ALLOW,
     },
     {
       desc: "GLASS 6MM BACK EXTN",
       off: glassOff(B),
-      skipWhen: B && !fullGlass,
+      skipWhen: allSheet || (B && !fullGlass),
       // AUDIT N22 (no width when CWT=RIGHT) and T22 (C4-135) in sheet mode.
       w: (k) => (strict ? (k === 4 ? W - 135 : k === 1 && R ? -1 : W - 200 + GLASS_ALLOW) : W - 200 + GLASS_ALLOW),
     },
@@ -522,21 +552,21 @@ export function compute(inp: Ralph400Inputs, mode: Mode): Ralph400Result {
     {
       desc: "SHEET CLADDING 1.2MM LEFT EXTN",
       off: CLAD_OFF,
-      onlyWhen: L && !fullGlass,
+      onlyWhen: allSheet || (L && !fullGlass),
       w: () => D - 200,
       ohW: D - 200,
     },
     {
       desc: "SHEET CLADDING 1.2MM RIGHT EXTN",
       off: CLAD_OFF,
-      onlyWhen: R && !fullGlass,
+      onlyWhen: allSheet || (R && !fullGlass),
       w: () => D - 200,
       ohW: D - 200,
     },
     {
       desc: "SHEET CLADDING 1.2MM BACK EXTN",
       off: CLAD_OFF,
-      onlyWhen: B && !fullGlass,
+      onlyWhen: allSheet || (B && !fullGlass),
       w: () => W - 200,
       ohW: W - 200,
     },
@@ -707,38 +737,43 @@ export function compute(inp: Ralph400Inputs, mode: Mode): Ralph400Result {
        still ships a quantity. Sheet mode reproduces that; clean mode gates the
        quantity with the length.
        SHEET CLADDING LEFT (H76) is gated in clean mode only (AUDIT H76): on a
-       glass face its "GLASS" pieces are already counted in the glass rows. */
-    {
-      desc: "GLASS LEFT COMMON 1098 X (1ST)",
-      qty: strict ? 1 : pick<Figure>(NA, 1, 1),
-      len: pick<Figure>(NA, D - 200 + GLASS_ALLOW, D - 200 + GLASS_ALLOW),
-    },
-    {
-      desc: "GLASS RIGHT COMMON 1098 X (1ST)",
-      qty: strict ? 1 : pick<Figure>(1, 1, NA),
-      len: pick<Figure>(D - 200 + GLASS_ALLOW, D - 200 + GLASS_ALLOW, NA),
-    },
-    {
-      desc: "GLASS BACK COMMON 1098 X (1ST)",
-      qty: strict ? 1 : pick<Figure>(1, NA, 1),
-      len: pick<Figure>(W - 200 + GLASS_ALLOW, NA, W - 200 + GLASS_ALLOW),
-    },
-    {
-      // I65 measured this against C4 when CWT=BACK; the owner fixed it to C5 in R1.
-      desc: "GLASS LEFT COMMON 1128 X",
-      qty: strict ? 2 * F - 1 : pick<Figure>(NA, 2 * F - 1, 2 * F - 1),
-      len: pick<Figure>(NA, D - 200 + GLASS_ALLOW, D - 200 + GLASS_ALLOW),
-    },
-    {
-      desc: "GLASS RIGHT COMMON 1128 X",
-      qty: strict ? 2 * F - 1 : pick<Figure>(2 * F - 1, 2 * F - 1, NA),
-      len: pick<Figure>(D - 200 + GLASS_ALLOW, D - 200 + GLASS_ALLOW, NA),
-    },
-    {
-      desc: "GLASS BACK COMMON 1128 X",
-      qty: strict ? 2 * F - 1 : pick<Figure>(2 * F - 1, NA, 2 * F - 1),
-      len: pick<Figure>(W - 200 + GLASS_ALLOW, NA, W - 200 + GLASS_ALLOW),
-    },
+       glass face its "GLASS" pieces are already counted in the glass rows.
+       None of them exist on an all-sheet job (C14 = YES). */
+    ...(allSheet
+      ? ([] as ConsoleRow[])
+      : ([
+          {
+            desc: "GLASS LEFT COMMON 1098 X (1ST)",
+            qty: strict ? 1 : pick<Figure>(NA, 1, 1),
+            len: pick<Figure>(NA, D - 200 + GLASS_ALLOW, D - 200 + GLASS_ALLOW),
+          },
+          {
+            desc: "GLASS RIGHT COMMON 1098 X (1ST)",
+            qty: strict ? 1 : pick<Figure>(1, 1, NA),
+            len: pick<Figure>(D - 200 + GLASS_ALLOW, D - 200 + GLASS_ALLOW, NA),
+          },
+          {
+            desc: "GLASS BACK COMMON 1098 X (1ST)",
+            qty: strict ? 1 : pick<Figure>(1, NA, 1),
+            len: pick<Figure>(W - 200 + GLASS_ALLOW, NA, W - 200 + GLASS_ALLOW),
+          },
+          {
+            // I65 measured this against C4 when CWT=BACK; the owner fixed it to C5 in R1.
+            desc: "GLASS LEFT COMMON 1128 X",
+            qty: strict ? 2 * F - 1 : pick<Figure>(NA, 2 * F - 1, 2 * F - 1),
+            len: pick<Figure>(NA, D - 200 + GLASS_ALLOW, D - 200 + GLASS_ALLOW),
+          },
+          {
+            desc: "GLASS RIGHT COMMON 1128 X",
+            qty: strict ? 2 * F - 1 : pick<Figure>(2 * F - 1, 2 * F - 1, NA),
+            len: pick<Figure>(D - 200 + GLASS_ALLOW, D - 200 + GLASS_ALLOW, NA),
+          },
+          {
+            desc: "GLASS BACK COMMON 1128 X",
+            qty: strict ? 2 * F - 1 : pick<Figure>(2 * F - 1, NA, 2 * F - 1),
+            len: pick<Figure>(W - 200 + GLASS_ALLOW, NA, W - 200 + GLASS_ALLOW),
+          },
+        ] as ConsoleRow[])),
     /* Fully glazed job (C16 = YES): the counterweight face, which the rows
        above exclude and the cladding rows below would have covered, gets its
        own module panes instead (R1000 F95/F96). Both heights are constants —
@@ -762,7 +797,8 @@ export function compute(inp: Ralph400Inputs, mode: Mode): Ralph400Result {
        the 95.5 + 67.5 base), the other 2F - 1 are 1090 (2450/2 - 135). Until
        the 2026-10-03 rules update the workbook listed 2F at 1090.
        R1000 F70:F72 + H70:H72 gate these to the counterweight face, which is
-       what clean mode already did; on a glazed job they all drop out. */
+       what clean mode already did; on a glazed job they all drop out, and on
+       an all-sheet job (C14 = YES) all three faces take them. */
     ...(fullGlass
       ? ([] as ConsoleRow[])
       : ([
@@ -771,19 +807,19 @@ export function compute(inp: Ralph400Inputs, mode: Mode): Ralph400Result {
         ] as const).flatMap<ConsoleRow>(([pane, n, tag]) => [
           {
             desc: `SHEET CLADDING LEFT COMMON 1.2MM ${pane}MM ${tag}`,
-            qty: strict ? n : pick<Figure>(n, NA, NA),
-            len: strict ? pick<Figure | "GLASS">(D - 200, "GLASS", "GLASS") : pick<Figure>(D - 200, NA, NA),
+            qty: strict || allSheet ? n : pick<Figure>(n, NA, NA),
+            len: allSheet ? D - 200 : strict ? pick<Figure | "GLASS">(D - 200, "GLASS", "GLASS") : pick<Figure>(D - 200, NA, NA),
           },
           {
             // R1's F70 reads "SHEET CLADDING COMMON" — the rename dropped RIGHT.
             desc: `SHEET CLADDING RIGHT COMMON 1.2MM ${pane}MM ${tag}`,
-            qty: strict ? n : pick<Figure>(NA, NA, n),
-            len: pick<Figure>(NA, NA, D - 200),
+            qty: strict || allSheet ? n : pick<Figure>(NA, NA, n),
+            len: allSheet ? D - 200 : pick<Figure>(NA, NA, D - 200),
           },
           {
             desc: `SHEET CLADDING BACK COMMON 1.2MM ${pane}MM ${tag}`,
-            qty: strict ? n : pick<Figure>(NA, n, NA),
-            len: pick<Figure>(NA, W - 200, NA),
+            qty: strict || allSheet ? n : pick<Figure>(NA, n, NA),
+            len: allSheet ? W - 200 : pick<Figure>(NA, W - 200, NA),
           },
         ])),
   ];

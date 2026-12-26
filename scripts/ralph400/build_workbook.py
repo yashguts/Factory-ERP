@@ -16,7 +16,8 @@ When a rule changes in model.ts, change it here too and rebuild:
   npx tsx scripts/ralph400/export-catalog.ts > catalog.json
   python scripts/ralph400/build_workbook.py "RALPH 400 BOM - Clean.xlsx" catalog.json
 
-Verified line-for-line and mark-for-mark against buildPartList() (17 jobs) with
+Last verified 2026-12-26: evaluated in real Excel over 45 jobs, every line and
+mark matches buildPartList(). Before that, against 17 jobs with
 the `formulas` package (run with --no-formulatext: that package cannot evaluate
 nothing - the words columns are plain text and change no value).
 """
@@ -105,6 +106,7 @@ LABEL = {
     "N_DeadWeight": "no. of dead wt ch", "Count_M8": "M8 count", "Count_M5": "M5 count",
     "PL_Qty": "Qty", "PL_Code": "Code", "Door_Hand": "Door hand", "Span_FRONT_Ext": "Front ext width",
     "In_FullGlass": "CWT & front glass", "FullGlass": "glazed job",
+    "In_AllSheet": "All sheet cover", "AllSheet": "all-sheet job",
 }
 SAY = []  # (row, col, expression) -> the formula in words, written at the end
 
@@ -134,6 +136,7 @@ inputs = [
     ("In_Rise4", "Floor height 3rd to 4th, mm", 0, ""),
     ("In_Rise5", "Floor height 4th to 5th, mm", 0, ""),
     ("In_CWT", "Counterweight side (seen from the landing)", "LEFT", "BACK, LEFT or RIGHT"),
+    ("In_AllSheet", "All sheet cover (no glass on any face)", "NO", "YES puts sheet on every face"),
     ("In_FullGlass", "CWT & front glass (fully glazed shaft)", "NO", "YES glazes the CWT face and the front"),
     ("In_DoorType", "Door type", "AT", "label only"),
     ("In_DoorOpening", "Door opening", "AT 700 R", "printed on the D-locking post"),
@@ -146,7 +149,7 @@ for i, (n, label, val, note) in enumerate(inputs, r + 2):
     ws.cell(row=i, column=9, value=note).font = MUTED
     name(n, i)
     IN_ROW[n] = i
-for n, lst in [("In_CWT", '"BACK,LEFT,RIGHT"'), ("In_FullGlass", '"NO,YES"'), ("In_DoorType", '"AT,ACO,SWING,MCD"'), ("In_Stops", '"2,3,4,5,6"')]:
+for n, lst in [("In_CWT", '"BACK,LEFT,RIGHT"'), ("In_AllSheet", '"NO,YES"'), ("In_FullGlass", '"NO,YES"'), ("In_DoorType", '"AT,ACO,SWING,MCD"'), ("In_Stops", '"2,3,4,5,6"')]:
     dv = DataValidation(type="list", formula1=lst, allow_blank=False)
     ws.add_data_validation(dv)
     dv.add(f"B{IN_ROW[n]}")
@@ -160,6 +163,8 @@ checks = [
     ("Width and depth filled", "AND(In_Width>Face_Deduct,In_Depth>Face_Deduct)", "Enter the external width and depth."),
     ("Stops 2 to 6", "AND(In_Stops>=2,In_Stops<=6)", "Five floor heights, so at most 6 stops."),
     ("Counterweight BACK, LEFT or RIGHT", 'OR(In_CWT="BACK",In_CWT="LEFT",In_CWT="RIGHT")', "Hydraulic (no counterweight): pick the rail side."),
+    ("All sheet cover YES or NO", 'OR(In_AllSheet="YES",In_AllSheet="NO")', "Pick from the dropdown."),
+    ("Not both all-sheet and glazed", 'NOT(AND(In_AllSheet="YES",In_FullGlass="YES"))', "One means no glass, the other glass on every face: set one to NO."),
     ("CWT & front glass YES or NO", 'OR(In_FullGlass="YES",In_FullGlass="NO")', "Pick from the dropdown."),
     ("Pit depth 0 or more", "In_Pit>=0", ""),
     ("Overhead above Min_Overhead", "In_Overhead>Min_Overhead", "Below it the overhead cladding has no height."),
@@ -223,9 +228,9 @@ for cn, dwg in CORNERS:
 # panes, and on a glazed job the CWT face takes its own pair (owner R1000
 # F95/F96) instead. The front has no module pane - the door is at that level.
 for f in SIDE:
-    add(*fixed("R4-GL-6"), f, "MOD", f"NOT(IsCWT_{f})", "1", "Glass_Lowest", f"Span_{f}+Glass_Allow")
+    add(*fixed("R4-GL-6"), f, "MOD", f"NOT(OR(IsCWT_{f},AllSheet))", "1", "Glass_Lowest", f"Span_{f}+Glass_Allow")
 for f in SIDE:
-    add(*fixed("R4-GL-6"), f, "MOD", f"NOT(IsCWT_{f})", "2*In_Stops-1", "Glass_Panel", f"Span_{f}+Glass_Allow")
+    add(*fixed("R4-GL-6"), f, "MOD", f"NOT(OR(IsCWT_{f},AllSheet))", "2*In_Stops-1", "Glass_Panel", f"Span_{f}+Glass_Allow")
 add(*fixed("R4-GL-6"), "=In_CWT", "MOD", "FullGlass", "1", "Glass_CWT_Lowest", "Span_CWT+Glass_Allow")
 add(*fixed("R4-GL-6"), "=In_CWT", "MOD", "FullGlass", "In_Stops", "Glass_CWT_Panel", "Span_CWT+Glass_Allow")
 for f in SIDE:
@@ -311,7 +316,9 @@ for title, rws in sections:
             say(i, 11, ln)
         if wd:
             say(i, 12, wd)
-        pos = f'IF(C{i}&""="",D{i}&"",IF(D{i}&""="",LEFT(C{i},1),LEFT(C{i},1)&"-"&D{i}))'
+        # A pit-channel pair keeps its whole label (F&B, L&R), as in pieceMark().
+        fl = f'IF(ISNUMBER(SEARCH("&",C{i})),C{i},LEFT(C{i},1))'
+        pos = f'IF(C{i}&""="",D{i}&"",IF(D{i}&""="",{fl},{fl}&"-"&D{i}))'
         size = f'IF(G{i}&""="","",IF(H{i}&""="",G{i}&"",G{i}&" × "&H{i}))'
         put(i, 13, f'=IF(E{i},B{i}&IF({pos}="",""," · "&{pos})&IF({size}="",""," · "&{size}),"")', BASE)
         row += 1
@@ -431,13 +438,15 @@ calcs.append(("Span_FRONT_Ext", "=In_Width-Face_Deduct",
 for f in ["LEFT", "RIGHT", "BACK"]:
     calcs.append((f"IsCWT_{f}", f'=In_CWT="{f}"', f"Is the counterweight on the {f.lower()}?"))
 calcs.append(("IsCWT_FRONT", "=FALSE", "The front is the door."))
-calcs.append(("FullGlass", '=In_FullGlass="YES"',
+calcs.append(("AllSheet", '=In_AllSheet="YES"',
+              "All-sheet job (owner C14, 26 Dec 2026): sheet on every face, no glass."))
+calcs.append(("FullGlass", '=AND(In_FullGlass="YES",In_AllSheet<>"YES")',
               "Glazed job (owner R1000 C16): the CWT face and the front take glass, not sheet."))
 for f in ["LEFT", "RIGHT", "BACK"]:
-    calcs.append((f"Glass_{f}", f"=OR(NOT(IsCWT_{f}),FullGlass)", f"Does the {f.lower()} face get glass?"))
+    calcs.append((f"Glass_{f}", f"=AND(NOT(AllSheet),OR(NOT(IsCWT_{f}),FullGlass))", f"Does the {f.lower()} face get glass?"))
 calcs.append(("Glass_FRONT", "=FullGlass", "The front is glazed only on a glazed job."))
 for f in ["LEFT", "RIGHT", "BACK"]:
-    calcs.append((f"Clad_{f}", f"=AND(IsCWT_{f},NOT(FullGlass))", f"Is the {f.lower()} face sheet-clad?"))
+    calcs.append((f"Clad_{f}", f"=OR(AllSheet,AND(IsCWT_{f},NOT(FullGlass)))", f"Is the {f.lower()} face sheet-clad?"))
 calcs.append(("Clad_FRONT", "=NOT(FullGlass)", "The front is clad on every job except a glazed one (owner v1, 9 Oct 2026)."))
 calcs.append(("Span_CWT", "=IF(IsCWT_BACK,Span_BACK,Span_LEFT)", "Span of the counterweight face."))
 calcs.append(("Door_Hand", '=IF(ISNUMBER(SEARCH("CO",In_DoorOpening)),"C",IF(ISNUMBER(SEARCH("L",In_DoorOpening)),"L","R"))',

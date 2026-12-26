@@ -15,6 +15,7 @@ import {
   MODULE_H,
   NA,
   OPTIONS,
+  isYes,
   minHeight,
   type Figure,
   type FloorKey,
@@ -49,8 +50,8 @@ export type SectionKey = "verticals" | "console" | "glass" | "cladding" | "chann
 export const SECTIONS: { key: SectionKey; title: string; blurb: string }[] = [
   { key: "verticals", title: "Corner verticals", blurb: "Extension pieces between the 2450 modules, one per corner per level; pit channels on a deep pit" },
   { key: "console", title: "2450 console modules", blurb: "One fixed module per landing: corner verticals, sill, standard panes" },
-  { key: "glass", title: "Glass panels 6 mm", blurb: "Side faces; on a glazed job (CWT & front glass = YES) the counterweight face and the front too" },
-  { key: "cladding", title: "Sheet cladding 1.2 mm", blurb: "Counterweight face and the front; overhead on all four faces, glazed job or not" },
+  { key: "glass", title: "Glass panels 6 mm", blurb: "Side faces; on a glazed job (CWT & front glass = YES) the counterweight face and the front too; none on an all-sheet job" },
+  { key: "cladding", title: "Sheet cladding 1.2 mm", blurb: "Counterweight face and the front, or every face when All sheet cover = YES; overhead on all four faces always" },
   { key: "channels", title: "Horizontal channels & covers", blurb: "Channels span a face; covers are channel length + 9 (170) or + 38 (135)" },
   { key: "hardware", title: "Doors, plates & fasteners", blurb: "Counted per floor" },
 ];
@@ -138,7 +139,17 @@ export function checkInputs(inp: Ralph400Inputs, opts: { driveType?: string | nu
         : "Counterweight / rail side is not set — pick the face the counterweight and the 3 mm brackets sit on.",
     });
   }
-  // C16. Blank reads as NO (cladding), which is the ordinary job.
+  // C14 + C16. Blank reads as NO, which is the ordinary job.
+  const as = (inp.allSheet ?? "").trim().toUpperCase();
+  if (as && !OPTIONS.allSheet.includes(as as (typeof OPTIONS.allSheet)[number]))
+    out.push({ level: "warn", field: "allSheet", msg: `All sheet cover "${inp.allSheet}" is not YES or NO — read as NO.` });
+  // The sheet lets both be YES and then lists neither glass nor sheet.
+  if (isYes(inp.allSheet) && isYes(inp.cwtFrontGlass))
+    out.push({
+      level: "error",
+      field: "allSheet",
+      msg: "All sheet cover and CWT & front glass are both YES — one means no glass, the other means glass on every face. Set one of them to NO.",
+    });
   const fg = (inp.cwtFrontGlass ?? "").trim().toUpperCase();
   if (fg && !OPTIONS.cwtFrontGlass.includes(fg as (typeof OPTIONS.cwtFrontGlass)[number]))
     out.push({ level: "warn", field: "cwtFrontGlass", msg: `CWT & front glass "${inp.cwtFrontGlass}" is not YES or NO — read as NO.` });

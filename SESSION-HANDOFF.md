@@ -15,10 +15,44 @@ this file is quick orientation + what's fresh. Also read the auto-memory index
 > it is now `D--USB-DRIVE-Anthropic-Access-ERPFACTORY` and **starts empty** — the `E:` memory index is gone.
 > The companion repo moved too: `D:\USB DRIVE\Anthropic Access\RAPLH400 BOM`.
 >
+> **(Superseded 2026-12-26: Node v26 and openpyxl are installed now, see §0e.)**
 > **Node.js is not installed on the machine holding this USB copy** (checked 2026-11-08: no `node`/`npx` on
 > PATH, none under Program Files / LOCALAPPDATA / APPDATA / ProgramData, no `HKLM:\SOFTWARE\Node.js`). So
 > `npm run dev`, `npx tsc --noEmit` and the workbook rebuild cannot run there at all. Python 3 **is**
 > available (no `openpyxl`). Plan verification accordingly, or work from a machine with node.
+
+---
+
+## 0e — Update 2026-12-26: `/ralph400` gains the owner's "ALL SHEET COVER" option
+
+The owner sent `RALPH 400 , R1000, BOM.xlsx`, sheet **"RALPH BOM"** (job KEL 52). Compared cell by cell with
+the November version (recovered from that session's log) and v2.
+
+- **NEW INPUT `C14` "ALL SHEET COVER" (YES/NO), default NO.** On YES the shaft has no glass: every face takes
+  1.2 mm sheet at each level and in the modules. **The sheet itself is half done:** it only blanks the four
+  extension glass labels (`F13:F16`), never turns replacement sheets on, and leaves the module panes (rows
+  63-68) in place. The app completes it with the existing cladding rule (extension − 142; 1062 + (2F − 1) ×
+  1090; face span). Everything that is not a panel is unchanged.
+- **YES together with "CWT & FRONT GLASS" = YES is blocked** with a message (the sheet then lists neither).
+- **Adopted by the owner, already here:** `S8` dropped its −35; `N19:T19` gated on C16; 2F/3F gates
+  (`F99`, `F105`, `F106`) now follow the floors that exist.
+- **Not copied — ask the owner:**
+  - Rows 15/16 now also give back + front extension glass on a glazed job at extension − 100, while rows
+    97-107 still give the same panes at − 152 (CWT) and − 140 (front). Kept the block; each pane listed once.
+    `I63` likewise repeats the `F95` module pane.
+  - **`H96` = C8 looks short.** (2450 − 304)/2 is two panes per module, so the CWT face needs 2F panes; the
+    sheet (and this app since November) gives 1 + F. A 5-stop glazed job would be 4 panes short.
+- **Not copied — slips:** `P13:T14` are row 15's formula dragged up (width from C4, "NO" when CWT=BACK);
+  `S8:S11` read `C12` instead of `C13`; `M15`/`O15` read `K8` when CWT=LEFT.
+- **Other sheets not modelled:** "TRIAL" (as before) and three new ones for the R1000 lift ("LIST O MATE R100
+  V2", "R 1000 V2", "R1000 V1"). The owner asked only for the Ralph BOM.
+- Touched: `model.ts`, `part-list.ts`, `ralph400-client.tsx`, `build_workbook.py`. No DB change; old saved
+  lists and old `localStorage` read as NO.
+- **Verified:** 259,200 before/after comparisons with the option off, 0 differences; 38,880 all-sheet cases
+  keep the same openings and all other lines. The clean workbook was **rebuilt and evaluated in real Excel**:
+  45 jobs / 3,359 lines, 0 differences — this also closes the gap §0c left open for the glazed option.
+- **Node.js is installed on this machine again** (v26; `openpyxl` too), so `tsc`, eslint and the workbook
+  rebuild all run here. The banner above is out of date on that point.
 
 ---
 
