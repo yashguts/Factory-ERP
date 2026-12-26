@@ -40,8 +40,9 @@ the November version (recovered from that session's log) and v2.
   - Rows 15/16 now also give back + front extension glass on a glazed job at extension − 100, while rows
     97-107 still give the same panes at − 152 (CWT) and − 140 (front). Kept the block; each pane listed once.
     `I63` likewise repeats the `F95` module pane.
-  - **`H96` = C8 looks short.** (2450 − 304)/2 is two panes per module, so the CWT face needs 2F panes; the
-    sheet (and this app since November) gives 1 + F. A 5-stop glazed job would be 4 panes short.
+- **Settled by the owner (2026-12-26): `H96` = C8 stays as in the Excel.** The CWT face of a glazed job gets
+  1 + F module panes. It was raised that (2450 − 304)/2 reads as two panes per module (2F, so 10 rather than
+  6 on 5 stops); the owner answered "Keep as in Excel".
 - **Not copied — slips:** `P13:T14` are row 15's formula dragged up (width from C4, "NO" when CWT=BACK);
   `S8:S11` read `C12` instead of `C13`; `M15`/`O15` read `K8` when CWT=LEFT.
 - **Other sheets not modelled:** "TRIAL" (as before) and three new ones for the R1000 lift ("LIST O MATE R100

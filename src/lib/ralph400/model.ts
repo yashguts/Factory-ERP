@@ -788,7 +788,7 @@ export function compute(inp: Ralph400Inputs, mode: Mode): Ralph400Result {
           },
           {
             desc: `GLASS ${cwt} CWT MODULE ${fmtPane(CWT_MOD_PANE + GLASS_ALLOW)} X`,
-            qty: F, // H96 = C8 * 1, not the 2F - 1 the glazed faces use
+            qty: F, // H96 = C8 * 1, not the 2F - 1 the glazed faces use (owner, 2026-12-26: keep as in the Excel)
             len: cwtSpan + GLASS_ALLOW,
           },
         ] as ConsoleRow[])
