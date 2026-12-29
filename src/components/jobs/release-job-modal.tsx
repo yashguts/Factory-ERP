@@ -58,7 +58,8 @@ export function ReleaseJobModal({
             <li>The CRM team can change the drawing and the SMR again.</li>
             <li>
               When the new drawing is ready, upload the new GAD here and press{" "}
-              <span className="font-medium">Lock again</span>. Taking the job off Hold is a separate step.
+              <span className="font-medium">Lock again</span>. That works only once the CRM has the job back at
+              Production Initiated. Taking the job off Hold is a separate step.
             </li>
           </ul>
         </div>

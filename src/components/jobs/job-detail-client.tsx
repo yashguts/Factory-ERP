@@ -687,7 +687,8 @@ export function JobDetailClient({ job, bomLines, bomHeaderId, bomSectionLines, d
               </div>
               <div className="mt-0.5 text-amber-800">
                 Drawing and SMR can be changed in the CRM. Upload the new GAD here when it is ready,
-                then lock the job again.
+                then lock the job again. It can only be locked once the CRM has it back at
+                Production Initiated.
               </div>
             </div>
             <Button size="sm" onClick={() => handleLock(true)} disabled={lockBusy} className="shrink-0">

@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { changeJobStatus } from "@/lib/actions/job-status";
+import { checkCrmProduction } from "@/lib/actions/crm-stage";
 import type { CrmLockState } from "@/lib/jobs/crm-lock";
 import { cleanName, logEvents, readJob, setCrmLock, touch } from "@/lib/jobs/crm-lock-server";
 
@@ -34,6 +35,23 @@ async function lockOne(
   // the create hook, a retry or the bulk backfill.
   if (job.crm_lock_state === "released" && !allowReleased) {
     return { ok: false, error: 'This job is released to the CRM. Use "Lock again" on the job to lock it.' };
+  }
+
+  // Owner rule (2026-12-29): a released job comes back under the same rule as a
+  // new one — its CRM must have it at Production Initiated (or later) again.
+  // Checked before the CRM is touched, and it fails closed: the job stays
+  // released, and a released job cannot leave Hold.
+  if (job.crm_lock_state === "released") {
+    const stage = await checkCrmProduction(job.job_number);
+    if (!stage.allowed) {
+      await logEvents(supabase, [
+        {
+          job_id: jobId, action: "lock", reason: null, performed_by: by, crm: stage.crm, ok: false,
+          detail: `Lock again refused: ${stage.message}`,
+        },
+      ]);
+      return { ok: false, error: `${stage.message} Until then the job stays released and on Hold.` };
+    }
   }
 
   const call = await setCrmLock(job.job_number, true, by ?? "Factory ERP", null);
@@ -102,7 +120,8 @@ export async function lockJobInCrm(jobId: string, operator?: string | null): Pro
 }
 
 /**
- * "Lock again" after a release: CRM first, then the ERP state. The release
+ * "Lock again" after a release: refused until the CRM has the job back at
+ * Production Initiated (or later); then CRM first, then the ERP state. The release
  * stamp (who / when / why) is deliberately kept as history, and the job stays
  * on Hold — taking it off Hold is a separate, deliberate step.
  */
