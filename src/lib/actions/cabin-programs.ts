@@ -1,5 +1,6 @@
 "use server";
 
+import { canonicalFinish, canonicalItemQuery } from "@/lib/cabin/finish-alias";
 import { createClient } from "@/lib/supabase/server";
 import { createCacheClient } from "@/lib/supabase/cache-client";
 import { unstable_cache, revalidateTag, revalidatePath } from "next/cache";
@@ -259,7 +260,7 @@ export async function searchSheetItems(query: string, limit = 20): Promise<Sheet
     .select(`id, code, name, category:item_categories!items_category_id_fkey(name), inventory(quantity)`)
     .eq("is_active", true)
     .eq("item_type", "raw_material");
-  for (const token of (query ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean)) {
+  for (const token of canonicalItemQuery(query ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean)) {
     const safe = token.replace(/[%,()]/g, "");
     if (!safe) continue;
     q = q.or(`name.ilike.%${safe}%,code.ilike.%${safe}%`);
@@ -294,7 +295,7 @@ export async function searchCabinProgramOutputs(query: string, limit = 20): Prom
     .from("items")
     .select(`id, code, name, family, finish, item_type, category:item_categories!items_category_id_fkey(name)`)
     .eq("is_active", true);
-  for (const token of (query ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean)) {
+  for (const token of canonicalItemQuery(query ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean)) {
     const safe = token.replace(/[%,()]/g, "");
     if (!safe) continue;
     q = q.or(`name.ilike.%${safe}%,code.ilike.%${safe}%,family.ilike.%${safe}%`);
@@ -342,7 +343,7 @@ async function replaceChildren(
     const { error } = await supabase.from("cabin_program_outputs").insert(outRows);
     if (error) return { error: error.message };
   }
-  const finRows = [...new Set((finishes ?? []).map((f) => f.trim()).filter(Boolean))].map((finish) => ({
+  const finRows = [...new Set((finishes ?? []).map((f) => canonicalFinish(f) ?? "").filter(Boolean))].map((finish) => ({
     cabin_program_id: programId,
     finish,
   }));

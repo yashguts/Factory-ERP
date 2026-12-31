@@ -6,6 +6,7 @@
  * 055) so the page can filter by stock state exactly like /inventory. Kept in a
  * separate file so the (parallel-edited) cabin.ts is left untouched.
  */
+import { canonicalItemQuery } from "@/lib/cabin/finish-alias";
 import { createCacheClient } from "@/lib/supabase/cache-client";
 import type { CabinTypePageResult } from "@/lib/actions/cabin";
 
@@ -30,7 +31,7 @@ export async function getCabinTypeView(
   const supabase = createCacheClient();
   const { data, error } = await supabase.rpc("search_cabin_type", {
     p_type_category_id: q.typeId,
-    p_search: q.search?.trim() ? q.search.trim() : null,
+    p_search: q.search?.trim() ? canonicalItemQuery(q.search.trim()) : null,
     p_sub: q.sub && q.sub !== "all" ? q.sub : null,
     p_stock: q.stock && q.stock !== "all" ? q.stock : null,
     p_sort: q.sort ?? "name",

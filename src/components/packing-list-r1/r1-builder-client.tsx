@@ -24,12 +24,18 @@ import { useOperator } from "@/lib/jobs/use-operator";
 import { isStaleActionError } from "@/components/layout/stale-deploy-guard";
 import type { CategoryNode } from "@/lib/actions/categories";
 import type { PackingLineKind } from "@/lib/supabase/types";
+import { sentBaseline, splitSent, type SentBaseline, type SentLine } from "@/lib/packing/sent-split";
 
 type EditLine = R1Line & { _k: string };
 interface EditPart {
   title: string;
   lines: EditLine[];
 }
+
+const sentLines = (parts: EditPart[]): SentLine[] =>
+  parts.flatMap((p) =>
+    p.lines.map((l) => ({ key: l._k, item_id: l.item_id, part_title: p.title, qty: Number(l.qty) || 0 })),
+  );
 
 const C = {
   navy: "#223344",
@@ -381,6 +387,28 @@ export function R1BuilderClient({
   // All-time dispatched qty per item — powers the per-line "sent · left" chip so
   // the list shows dispatch progress without changing the quantities themselves.
   const [sentByItem, setSentByItem] = useState<Record<string, number>>({});
+  // Sent is known per ITEM; an item can sit under several headings. The baseline
+  // credits each sent piece to one line only (see lib/packing/sent-split.ts).
+  const [baseline, setBaseline] = useState<SentBaseline>({});
+  // Until sent is known the box can't tell "still to send" from "total", so a
+  // quantity typed in that moment would be saved wrong — hold the boxes.
+  const [sentState, setSentState] = useState<"loading" | "ready" | "failed">("loading");
+  const partsRef = useRef(parts);
+  partsRef.current = parts;
+  const sentByLine = useMemo(
+    () => splitSent(sentLines(parts), sentByItem, baseline),
+    [parts, sentByItem, baseline],
+  );
+  const itemTotals = useMemo(() => {
+    const m: Record<string, { lines: number; total: number }> = {};
+    for (const l of sentLines(parts)) {
+      if (!l.item_id) continue;
+      const t = (m[l.item_id] ??= { lines: 0, total: 0 });
+      t.lines += 1;
+      t.total += l.qty;
+    }
+    return m;
+  }, [parts]);
   useEffect(() => {
     let alive = true;
     getR1JobPanel(list.jobId)
@@ -390,9 +418,14 @@ export function R1BuilderClient({
       .catch(() => {});
     getR1DispatchView(list.jobId)
       .then((v) => {
-        if (alive) setSentByItem(v.dispatchedByItem);
+        if (!alive) return;
+        setSentByItem(v.dispatchedByItem);
+        setBaseline(sentBaseline(sentLines(partsRef.current), v.dispatchedByItem));
+        setSentState("ready");
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) setSentState("failed");
+      });
     return () => {
       alive = false;
     };
@@ -636,7 +669,9 @@ export function R1BuilderClient({
       }
       // Swap the builder's local state to the cloned list in one shot — a bare
       // router.refresh() wouldn't re-seed the parts useState.
-      setParts(res.list.parts.map((p) => ({ title: p.title, lines: p.lines.map((l) => ({ ...l, _k: l.id })) })));
+      const cloned = res.list.parts.map((p) => ({ title: p.title, lines: p.lines.map((l) => ({ ...l, _k: l.id })) }));
+      setParts(cloned);
+      setBaseline(sentBaseline(sentLines(cloned), sentByItem));
       setStatus("draft");
       setDirty(false);
       // Mirror into job_bom_lines like save() does, so MRP / dispatch see it.
@@ -894,8 +929,11 @@ export function R1BuilderClient({
                                 // non-zero counts on sent items confuse the floor).
                                 // Storage stays the TOTAL (qty = left + sent), which
                                 // is what mirrors to the job/MRP; editing the box
-                                // means "this much still to send".
-                                const sent = l.item_id ? (sentByItem[l.item_id] ?? 0) : 0;
+                                // means "this much still to send". `sent` is only
+                                // THIS line's share of the item's dispatches.
+                                const sent = sentByLine[l._k] ?? 0;
+                                const itemSent = l.item_id ? (sentByItem[l.item_id] ?? 0) : 0;
+                                const across = l.item_id ? itemTotals[l.item_id] : undefined;
                                 const total = Number(l.qty) || 0;
                                 const left = sent > 0 ? Math.max(0, total - sent) : total;
                                 return (
@@ -904,12 +942,21 @@ export function R1BuilderClient({
                                       type="number"
                                       min={0}
                                       value={String(left)}
+                                      disabled={sentState !== "ready"}
                                       onChange={(e) => {
                                         const v = Number(e.target.value) || 0;
                                         setLine(pi, li, { qty: sent > 0 ? v + sent : v });
                                       }}
                                       placeholder="QTY"
-                                      title={sent > 0 ? `Still to send. ${sent} sent earlier — total required ${total}` : undefined}
+                                      title={
+                                        sentState === "loading"
+                                          ? "Checking what was already sent…"
+                                          : sentState === "failed"
+                                            ? "Could not check what was already sent — reload the page to edit quantities"
+                                            : sent > 0
+                                              ? `Still to send. ${sent} sent earlier — total required ${total}`
+                                              : undefined
+                                      }
                                       className="w-full rounded border px-2 py-1 text-xs text-right"
                                       style={{ borderColor: C.line }}
                                     />
@@ -922,6 +969,14 @@ export function R1BuilderClient({
                                         title={`Dispatched so far (from the job's dispatch records) — total required ${total}`}
                                       >
                                         sent {sent} earlier · total {total}
+                                      </div>
+                                    )}
+                                    {itemSent > 0 && across && across.lines > 1 && (
+                                      <div
+                                        className="mt-0.5 text-right text-[9px] leading-tight text-[#6b7280]"
+                                        title="This item is under more than one heading — these are its figures for the whole job"
+                                      >
+                                        whole job: {itemSent} sent of {across.total}
                                       </div>
                                     )}
                                   </>

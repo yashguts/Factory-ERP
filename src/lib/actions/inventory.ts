@@ -1,5 +1,6 @@
 "use server";
 
+import { canonicalItemName, canonicalItemQuery } from "@/lib/cabin/finish-alias";
 import { createClient } from "@/lib/supabase/server";
 import { createCacheClient } from "@/lib/supabase/cache-client";
 import { unstable_cache, revalidateTag } from "next/cache";
@@ -563,7 +564,7 @@ export async function getInventoryPage(
 
   const supabase = createCacheClient();
   const { data, error } = await supabase.rpc("search_inventory", {
-    p_search: q.search?.trim() ? q.search.trim() : null,
+    p_search: q.search?.trim() ? canonicalItemQuery(q.search.trim()) : null,
     p_type: q.type && q.type !== "all" ? q.type : null,
     p_category_ids: categoryIds,
     p_stock: q.stock && q.stock !== "all" ? q.stock : null,
@@ -613,7 +614,7 @@ export async function getInventoryForExport(
   let total = Infinity;
   while (offset < total && out.length < EXPORT_MAX_ROWS) {
     const { data, error } = await supabase.rpc("search_inventory", {
-      p_search: q.search?.trim() ? q.search.trim() : null,
+      p_search: q.search?.trim() ? canonicalItemQuery(q.search.trim()) : null,
       p_type: q.type && q.type !== "all" ? q.type : null,
       p_category_ids: categoryIds,
       p_stock: q.stock && q.stock !== "all" ? q.stock : null,
@@ -943,6 +944,7 @@ export async function createItem(data: {
   note?: string;
 }): Promise<ItemSaveResult> {
   const supabase = await createClient();
+  data = { ...data, name: canonicalItemName(data.name) };
 
   // Auto-generate the code when the user leaves it blank (e.g. the quick
   // "Create loose part" flow). Typed codes are always used as-is.
@@ -1366,6 +1368,8 @@ export async function updateItem(
   // and the search index doesn't drift.
   const payload: Record<string, unknown> = { ...fields };
   if (typeof fields.name === "string") {
+    fields.name = canonicalItemName(fields.name);
+    payload.name = fields.name;
     payload.lookup_key = fields.name;
   }
   if (fields.suppliers !== undefined) {
