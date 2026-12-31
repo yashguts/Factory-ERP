@@ -734,6 +734,10 @@ export async function deleteDispatch(
  * exactly the net (reverseDispatchInventory nets these corrections). The item's
  * "remaining to dispatch" recomputes automatically (required − Σ dispatched).
  * Cutover-gated and cabin-guarded like every other dispatch stock effect.
+ *
+ * Correcting to 0 means "this item was never sent": the line is REMOVED (the
+ * table only holds qty > 0) and its stock comes back through the same
+ * correction entry. The last line can't go this way — that is an Undo.
  */
 export async function updateDispatchLineQty(
   dispatchLineId: string,
@@ -755,11 +759,27 @@ export async function updateDispatchLineQty(
   const delta = newQty - oldQty; // positive = more was sent; negative = less
   if (Math.abs(delta) < 1e-9) return { ok: true };
 
-  const { error: ue } = await supabase
-    .from("job_dispatch_lines")
-    .update({ qty: newQty })
-    .eq("id", dispatchLineId);
+  if (newQty === 0) {
+    const { count, error: ce } = await supabase
+      .from("job_dispatch_lines")
+      .select("id", { count: "exact", head: true })
+      .eq("dispatch_id", line.dispatch_id as string);
+    if (ce) return { ok: false, error: ce.message };
+    if ((count ?? 0) <= 1)
+      return {
+        ok: false,
+        error: "This is the only item in this dispatch. Use Undo on the dispatch to remove it.",
+      };
+  }
+  // .select() so a line someone else just removed is caught here — otherwise the
+  // stock correction below would post a second time.
+  const table = supabase.from("job_dispatch_lines");
+  const { data: changed, error: ue } = await (newQty === 0
+    ? table.delete().eq("id", dispatchLineId).select("id")
+    : table.update({ qty: newQty }).eq("id", dispatchLineId).select("id"));
   if (ue) return { ok: false, error: ue.message };
+  if (!changed || changed.length === 0)
+    return { ok: false, error: "This item was already removed from the dispatch. Reload the page." };
 
   // Stock correction — best-effort (the qty fix must stand even if posting hiccups).
   try {

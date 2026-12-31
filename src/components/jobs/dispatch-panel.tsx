@@ -447,7 +447,8 @@ export function DispatchPanel({
 
   const saveQty = (lineId: string, oldQty: number) => {
     const n = Number(editQty);
-    if (!Number.isFinite(n) || n < 0) {
+    // A cleared box is not a 0: 0 takes the item off the dispatch.
+    if (editQty.trim() === "" || !Number.isFinite(n) || n < 0) {
       toast.error("Enter a quantity of 0 or more.");
       return;
     }
@@ -465,7 +466,9 @@ export function DispatchPanel({
         return;
       }
       toast.success(
-        `Quantity corrected ${oldQty.toLocaleString()} → ${n.toLocaleString()}. Stock adjusted; the balance now shows what's left.`,
+        n === 0
+          ? "Item removed from this dispatch. Stock restored; it shows as still to send."
+          : `Quantity corrected ${oldQty.toLocaleString()} → ${n.toLocaleString()}. Stock adjusted; the balance now shows what's left.`,
       );
       router.refresh();
     });

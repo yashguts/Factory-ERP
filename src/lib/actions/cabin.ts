@@ -1,5 +1,6 @@
 "use server";
 
+import { canonicalFinish, canonicalItemName, canonicalItemQuery, MIRROR_FINISH } from "@/lib/cabin/finish-alias";
 import { createClient } from "@/lib/supabase/server";
 import { createCacheClient } from "@/lib/supabase/cache-client";
 import { unstable_cache, revalidateTag, revalidatePath } from "next/cache";
@@ -247,7 +248,7 @@ export async function getCabinTypePage(
   const supabase = createCacheClient();
   const { data, error } = await supabase.rpc("search_cabin_type", {
     p_type_category_id: q.typeId,
-    p_search: q.search?.trim() ? q.search.trim() : null,
+    p_search: q.search?.trim() ? canonicalItemQuery(q.search.trim()) : null,
     p_sub: q.sub && q.sub !== "all" ? q.sub : null,
     p_sort: q.sort ?? "name",
     p_dir: q.dir ?? "asc",
@@ -401,7 +402,10 @@ export async function createCabinItem(input: {
   name: string;
   openingStock?: number;
 }): Promise<CabinItemCreateResult> {
-  const name = (input.name ?? "").trim();
+  const name = canonicalItemName(input.name ?? "").replace(
+    /(?<!(?:gold|golden|black|silver) )\bmirror$/i, // a bare "… Mirror" on a panel is the white silver sheet
+    MIRROR_FINISH,
+  );
   if (!name) return { ok: false, error: "Item name is required." };
   if (!input.typeId) return { ok: false, error: "Missing cabin type." };
 
@@ -531,10 +535,10 @@ export async function createCabinPanelVariants(input: {
   baseName: string;
   finishes: string[];
 }): Promise<CabinPanelVariantsResult> {
-  const baseName = (input.baseName ?? "").trim();
+  const baseName = canonicalItemName(input.baseName ?? "");
   if (!baseName) return { ok: false, error: "Base panel name is required." };
   if (!input.typeId) return { ok: false, error: "Missing cabin type." };
-  const finishes = [...new Set((input.finishes ?? []).map((f) => f.trim()).filter(Boolean))];
+  const finishes = [...new Set((input.finishes ?? []).map((f) => canonicalFinish(f) ?? "").filter(Boolean))];
   if (finishes.length === 0) return { ok: false, error: "Pick at least one finish." };
 
   const supabase = await createClient();

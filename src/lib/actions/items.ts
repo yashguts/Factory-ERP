@@ -1,5 +1,6 @@
 "use server";
 
+import { canonicalItemQuery } from "@/lib/cabin/finish-alias";
 import { createCacheClient } from "@/lib/supabase/cache-client";
 import {
   resolveCategoryPaths,
@@ -158,7 +159,7 @@ export async function searchItems(
   // Multi-token AND search. Each token must match name / lookup_key / code OR the
   // item's category / sub-category name.
   if (query.trim()) {
-    const tokens = query
+    const tokens = canonicalItemQuery(query)
       .trim()
       .toLowerCase()
       .split(/\s+/)

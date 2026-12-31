@@ -1,5 +1,6 @@
 "use server";
 
+import { canonicalItemQuery } from "@/lib/cabin/finish-alias";
 import { createClient } from "@/lib/supabase/server";
 import { createCacheClient } from "@/lib/supabase/cache-client";
 import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
@@ -132,7 +133,7 @@ export async function searchCabinItems(
     .eq("is_active", true)
     .in("category_id", subtree.ids);
 
-  for (const token of query.trim().toLowerCase().split(/\s+/).filter(Boolean)) {
+  for (const token of canonicalItemQuery(query).trim().toLowerCase().split(/\s+/).filter(Boolean)) {
     // strip PostgREST-special chars incl. parentheses — cabin names have "(Glass)" etc.
     const safe = token.replace(/[%,()]/g, "");
     if (!safe) continue;
@@ -213,7 +214,7 @@ export async function searchCabinBases(
     .select(`name, family, finish, uom:units_of_measurement!items_uom_id_fkey(abbreviation)`)
     .eq("is_active", true)
     .in("category_id", subtree.ids);
-  for (const token of query.trim().toLowerCase().split(/\s+/).filter(Boolean)) {
+  for (const token of canonicalItemQuery(query).trim().toLowerCase().split(/\s+/).filter(Boolean)) {
     const safe = token.replace(/[%,()]/g, ""); // PostgREST-special chars
     if (!safe) continue;
     q = q.or(tokenOrCondition(safe, subtree, ["family"]));

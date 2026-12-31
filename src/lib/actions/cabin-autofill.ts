@@ -28,7 +28,7 @@ import {
   isFinishSplitType,
   CABIN_PARENT,
 } from "@/lib/cabin/cabin-types";
-import { canonicalFinish } from "@/lib/cabin/finish-alias";
+import { canonicalFinish, canonicalPanelLabel } from "@/lib/cabin/finish-alias";
 
 const MODEL = "claude-opus-4-8";
 // Bounded so a slow read can't let the serverless platform kill the whole function.
@@ -306,10 +306,11 @@ async function resolveOne(
   height: string | null,
 ): Promise<{ row: Omit<AutofillRow, "qty"> } | { unresolved: Omit<AutofillUnresolved, "qty"> }> {
   // Normalise written finish variants to the canonical inventory finish first
-  // ("White Mirror" / "Silver Mirror" / "White Silver Mirror" → "White Mirror
-  // Silver") — cabin items carry ONE canonical finish string, and the match
+  // ("White Mirror" / "Silver Mirror" / "SS Mirror" → "White Silver
+  // Mirror") — cabin items carry ONE canonical finish string, and the match
   // below is exact-equality.
   finish = canonicalFinish(finish);
+  label = canonicalPanelLabel(label); // sketches still say "P2C 350"
   const invType = cabinInventoryType(block);
   const ids = subtreeIds(cats, invType);
   const useFamily = isFinishSplitType(block);
