@@ -310,7 +310,7 @@ async function resolveOne(
   // Mirror") — cabin items carry ONE canonical finish string, and the match
   // below is exact-equality.
   finish = canonicalFinish(finish);
-  label = canonicalPanelLabel(label); // sketches still say "P2C 350"
+  label = canonicalPanelLabel(label); // sketches still say "P6C 350"
   const invType = cabinInventoryType(block);
   const ids = subtreeIds(cats, invType);
   const useFamily = isFinishSplitType(block);

@@ -9,8 +9,10 @@
  * NOT the same sheet: Black / Golden / Rose Gold Mirror, and "Silver Mirror
  * Etchaing JE-131" (RM-206).
  *
- * "C" PANELS — P2C-350 and P2-350 are the same panel; the C means nothing
- * (owner, 2026-12-31). Items are stored without it.
+ * "C" PANELS — P3C-300 / P3-300 and P6C-350 / P6-350 are the same panel
+ * (owner, 2026-12-31). Items are stored without the C.
+ * NOT P2C: P2C and P2 are DIFFERENT panels. They were merged on 2026-12-31 and
+ * separated again on 2027-01-01 (owner) — never strip the C from P2C.
  */
 export const MIRROR_FINISH = "White Silver Mirror";
 
@@ -37,9 +39,9 @@ export function canonicalFinish(finish: string | null): string | null {
   return trimmed;
 }
 
-/** "P2C 350 STD" / "P2C-350 STD" → "P2-350 STD". Other names are unchanged. */
+/** "P6C 350 STD" / "P6C-350 STD" → "P6-350 STD". P2C and other names are unchanged. */
 export function canonicalPanelLabel(label: string): string {
-  return label.trim().replace(/^(P\d+)C[\s-]+(?=\d)/i, (_m, p: string) => `${p.toUpperCase()}-`);
+  return label.trim().replace(/^(P(?!2C)\d+)C[\s-]+(?=\d)/i, (_m, p: string) => `${p.toUpperCase()}-`);
 }
 
 // Only the unambiguous spellings: a bare "Mirror" can be a real product.
@@ -52,10 +54,10 @@ export function canonicalItemName(name: string): string {
 }
 
 /** Let people keep typing the old names in item searches. Not for PROGRAM
- *  searches — program names legitimately still contain "P2C". */
+ *  searches — program names legitimately still contain "P6C". */
 export function canonicalItemQuery(query: string): string {
   return query
-    .replace(/\b(P\d+)C(?=[\s-]*\d|\s|$)/gi, "$1")
+    .replace(/\b(P(?!2C)\d+)C(?=[\s-]*\d|\s|$)/gi, "$1")
     .replace(MIRROR_IN_NAME, MIRROR_FINISH)
     .replace(/\bss mirror\b/gi, MIRROR_FINISH);
 }

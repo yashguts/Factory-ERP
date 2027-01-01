@@ -1,0 +1,13 @@
+-- 2027-01-01 (owner). Record of a data change run via MCP execute_sql.
+-- P2C and P2 are DIFFERENT panels: the P2C -> P2 part of 081 is reversed.
+-- P3C -> P3, P6C -> P6 and the White Silver Mirror merge stay.
+--
+-- Rebuilt from panel_merge_backup_20261231: 140 merged P2C items active again,
+-- 433 renamed items back to P2C, and their cabin job lines (312), stock
+-- transactions (613), program outputs (159) and cabin program outputs (17)
+-- pointed back. 13 programs that listed both P2 and P2C have two lines again.
+-- Cabin jobs re-saved after the merge (RNLKOL-0098, RNLKOL-0104, RNLPRO-0042)
+-- were mapped by hand, keeping the later edits.
+-- Stock per warehouse, quantity per cabin job and per program are unchanged.
+-- State before this reversal: p2c_unmerge_backup_20270101.
+select 1;
