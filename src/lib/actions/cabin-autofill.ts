@@ -28,7 +28,7 @@ import {
   isFinishSplitType,
   CABIN_PARENT,
 } from "@/lib/cabin/cabin-types";
-import { canonicalFinish, canonicalPanelLabel } from "@/lib/cabin/finish-alias";
+import { canonicalFinish } from "@/lib/cabin/finish-alias";
 
 const MODEL = "claude-opus-4-8";
 // Bounded so a slow read can't let the serverless platform kill the whole function.
@@ -310,7 +310,6 @@ async function resolveOne(
   // Mirror") — cabin items carry ONE canonical finish string, and the match
   // below is exact-equality.
   finish = canonicalFinish(finish);
-  label = canonicalPanelLabel(label); // sketches still say "P6C 350"
   const invType = cabinInventoryType(block);
   const ids = subtreeIds(cats, invType);
   const useFamily = isFinishSplitType(block);

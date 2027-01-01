@@ -1,0 +1,14 @@
+-- 2027-01-01 (owner). Record of a data change run via MCP execute_sql.
+-- P3C and P6C are DIFFERENT panels from P3 and P6: the rest of the "C" merge in
+-- 081 is reversed (P2C was done in 082). The White Silver Mirror merge stays.
+--
+-- Rebuilt from panel_merge_backup_20261231: 150 merged P3C/P6C items active
+-- again, 427 renamed items back to P3C/P6C, and P6-800 STD White Silver Mirror
+-- (SIDE-4092) split back out of its P6C twin. Cabin job lines (101), stock
+-- transactions (141), program outputs (34) and cabin program outputs (1) point
+-- back. One program that listed both P3 and P3C has two lines again.
+-- Kept merged: two hidden duplicates of P3C-300 STD SS 430 (into SIDE-4414).
+-- Nine P2C items filed under sub-type P1 were moved to P2.
+-- Stock per warehouse, quantity per cabin job and per program are unchanged.
+-- State before this reversal: p36c_unmerge_backup_20270101.
+select 1;
