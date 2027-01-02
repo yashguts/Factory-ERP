@@ -7,6 +7,7 @@ import { dispatchPhaseOf, linePhase, type DispatchPhase } from "@/lib/bom/bom-se
 import { fetchAllRanged } from "@/lib/supabase/fetch-all";
 import { recordTransaction } from "@/lib/actions/inventory";
 import { postsInventory } from "@/lib/inventory/cutover";
+import type { CrmMoveState } from "@/lib/jobs/crm-dispatch";
 import type { ClearanceScope, SiteClearance, SiteClearanceRead } from "@/lib/site-clearance";
 
 /* ------------------------------------------------------------------ *
@@ -261,6 +262,10 @@ export interface DispatchHistory {
    *  delivered yet), and who recorded it. Set by the office or by Construction. */
   delivered_date: string | null;
   delivered_by: string | null;
+  /** What the Ricardo CRM did with this dispatch (migration 084); null = recorded
+   *  before the ERP told it. */
+  crm_move_state: CrmMoveState | null;
+  crm_move_detail: string | null;
   created_at: string;
   lines: DispatchHistoryLine[];
 }
@@ -353,7 +358,7 @@ async function _getJobDispatchSummaryUncached(
       // Dispatch events + their lines.
       const { data: disp } = await supabase
         .from("job_dispatches")
-        .select("id, dispatch_date, phase_scope, note, driver_name, driver_phone, vehicle_number, delivered_date, delivered_by, created_at")
+        .select("id, dispatch_date, phase_scope, note, driver_name, driver_phone, vehicle_number, delivered_date, delivered_by, crm_move_state, crm_move_detail, created_at")
         .eq("job_id", jobId)
         .order("dispatch_date", { ascending: false })
         .order("created_at", { ascending: false });
@@ -418,6 +423,8 @@ async function _getJobDispatchSummaryUncached(
     vehicle_number: (d.vehicle_number as string | null) ?? null,
     delivered_date: (d.delivered_date as string | null) ?? null,
     delivered_by: (d.delivered_by as string | null) ?? null,
+    crm_move_state: (d.crm_move_state as CrmMoveState | null) ?? null,
+    crm_move_detail: (d.crm_move_detail as string | null) ?? null,
     created_at: d.created_at as string,
     lines: linesByDispatch.get(d.id) ?? [],
   }));

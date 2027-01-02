@@ -14,6 +14,7 @@ import {
   type JobDispatchSummary,
   type PhaseScope,
 } from "@/lib/actions/dispatch";
+import { sendDispatchToCrm } from "@/lib/actions/crm-dispatch";
 import { getR1DispatchView } from "@/lib/actions/r1-bom-sync";
 import { getLatestPackingPrint } from "@/lib/actions/packing-print";
 import { downloadDispatchNotePdf } from "@/lib/export/dispatch-pdf";
@@ -325,14 +326,24 @@ export function DispatchModal({ jobId, jobNumber, customerName, location, onClos
         setError(res.error);
         return;
       }
+      // Tell the CRM before anything else asks a question. The dispatch is saved
+      // whatever comes back; no answer leaves "Send to CRM" on the dispatch.
+      const crm = res.id ? await sendDispatchToCrm(res.id).catch(() => null) : null;
       const reviseNote = reviseOnlyRows.length
         ? ` ${reviseOnlyRows.length} item${reviseOnlyRows.length === 1 ? "" : "s"} marked not required.`
         : "";
       toast.success(
         dispatchRows.length > 0
-          ? `Dispatch recorded for Job ${jobNumber} — ${SCOPE_LABEL[scope]}, ${dispatchRows.length} item${dispatchRows.length === 1 ? "" : "s"}, ${totalQty.toLocaleString()} qty.${reviseNote}`
+          ? `Dispatch recorded for Job ${jobNumber} — ${SCOPE_LABEL[scope]}, ${dispatchRows.length} item${dispatchRows.length === 1 ? "" : "s"}, ${totalQty.toLocaleString()} qty.${reviseNote}${crm?.state === "moved" ? ` ${crm.detail}` : ""}`
           : `Job ${jobNumber} updated — ${reviseOnlyRows.length} item${reviseOnlyRows.length === 1 ? "" : "s"} no longer required.`,
       );
+      if (res.id && (!crm || crm.state === "pending")) {
+        toast.warning(
+          `${crm?.detail ?? "The CRM did not answer."} The dispatch is saved. Press "Send to CRM" on it to try again.`,
+        );
+      } else if (crm?.state === "not_moved") {
+        (scope === "first" ? toast.info : toast.warning)(`CRM not moved: ${crm.detail}`);
+      }
       // Offer the dispatch-note PDF (owner 2026-08-28: ask, don't auto-download
       // — not every dispatch needs the printout). Best-effort: a print hiccup
       // never blocks the record, which is already saved at this point.
