@@ -74,7 +74,7 @@ interface WireRow {
   is_locked: boolean;
 }
 
-function crmEnv(crm: CrmName): { url?: string; anonKey?: string; secret?: string } {
+export function crmEnv(crm: CrmName): { url?: string; anonKey?: string; secret?: string } {
   return crm === "LT Elevator CRM"
     ? {
         url: process.env.LTCRM_SUPABASE_URL,
@@ -89,7 +89,7 @@ function crmEnv(crm: CrmName): { url?: string; anonKey?: string; secret?: string
 }
 
 /** Which CRM owns this job number, and under which key. LT first, then Ricardo. */
-function routeOf(jobNumber: string | null | undefined): { crm: CrmName; key: string } | null {
+export function routeOf(jobNumber: string | null | undefined): { crm: CrmName; key: string } | null {
   const ltKey = ltCrmKeyOf(jobNumber);
   if (ltKey) return { crm: "LT Elevator CRM", key: ltKey };
   const rKey = ricardoKeyOf(jobNumber);

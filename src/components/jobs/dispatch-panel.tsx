@@ -20,6 +20,7 @@ import {
   CalendarCheck,
   PackageCheck,
   HardHat,
+  Send,
 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { useOperator } from "@/lib/jobs/use-operator";
@@ -36,6 +37,8 @@ import {
   type PhaseScope,
   type DeliveryConfirmation,
 } from "@/lib/actions/dispatch";
+import { sendDispatchToCrm } from "@/lib/actions/crm-dispatch";
+import { canResendToCrm } from "@/lib/jobs/crm-dispatch";
 import {
   dispatchStat,
   toneText,
@@ -229,6 +232,56 @@ function ConfirmationLine({
             <Check className="h-3 w-3" />
           )}
           Acknowledge
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** What the Ricardo CRM did with this dispatch, and "Send to CRM" while that can
+ *  still change something. Nothing for LT jobs or dispatches older than the link. */
+function CrmMoveLine({
+  dispatch,
+  busy,
+  disabled,
+  onSend,
+}: {
+  dispatch: JobDispatchSummary["dispatches"][number];
+  busy: boolean;
+  disabled: boolean;
+  onSend: () => void;
+}) {
+  const state = dispatch.crm_move_state;
+  if (!state || state === "na") return null;
+  const done = state === "moved" || state === "already";
+  const waitsForRest = state === "not_moved" && dispatch.phase_scope === "first";
+  const text =
+    state === "pending"
+      ? dispatch.crm_move_detail ?? "The CRM has not been told yet."
+      : state === "not_moved" && !waitsForRest
+        ? `CRM not moved: ${dispatch.crm_move_detail}`
+        : dispatch.crm_move_detail;
+  const tone =
+    state === "moved"
+      ? "text-[var(--success)]"
+      : done || waitsForRest
+        ? "text-[var(--muted-foreground)]"
+        : "text-[var(--warning)]";
+  return (
+    <div className="flex items-center gap-2 flex-wrap text-[11px]">
+      <span className={`inline-flex items-center gap-1 ${tone}`}>
+        <Send className="h-3 w-3 shrink-0" /> {text}
+      </span>
+      {canResendToCrm(state, dispatch.phase_scope) && (
+        <button
+          type="button"
+          onClick={onSend}
+          disabled={disabled}
+          title="Ask the CRM again to move this job to Material Dispatched"
+          className="inline-flex items-center gap-1 rounded border border-[var(--border)] px-1.5 py-0.5 font-medium hover:bg-[var(--muted)] cursor-pointer"
+        >
+          {busy && <Loader2 className="h-3 w-3 animate-spin" />}
+          Send to CRM
         </button>
       )}
     </div>
@@ -486,8 +539,28 @@ export function DispatchPanel({
   const dispatchCount = summary.dispatches.length;
   const deliveredCount = summary.dispatches.filter((d) => d.delivered_date).length;
 
+  const onSendToCrm = (id: string) => {
+    setBusy("crm:" + id);
+    startTransition(async () => {
+      const move = await sendDispatchToCrm(id).catch(() => null);
+      setBusy(null);
+      if (move?.state === "moved") toast.success(move.detail ?? "The CRM moved the job.");
+      else if (move?.state === "already") toast.info(move.detail ?? "The CRM already has the job there.");
+      else toast.warning(move?.detail ?? "The CRM did not answer. Please try again in a moment.");
+      router.refresh();
+    });
+  };
+
   const onDelete = (id: string) => {
-    if (!window.confirm("Undo this dispatch? The recorded items will be removed and their stock deduction restored."))
+    const movedCrm = summary.dispatches.find((d) => d.id === id)?.crm_move_state === "moved";
+    if (
+      !window.confirm(
+        "Undo this dispatch? The recorded items will be removed and their stock deduction restored." +
+          (movedCrm
+            ? "\n\nThis dispatch moved the job to Material Dispatched in the CRM. Undoing it here does NOT move it back there: tell the CRM team."
+            : ""),
+      )
+    )
       return;
     setBusy(id);
     startTransition(async () => {
@@ -726,6 +799,12 @@ export function DispatchPanel({
                         <Plus className="h-3 w-3" /> Add driver details
                       </button>
                     )}
+                    <CrmMoveLine
+                      dispatch={d}
+                      busy={busy === "crm:" + d.id}
+                      disabled={busy === "crm:" + d.id || isPending}
+                      onSend={() => onSendToCrm(d.id)}
+                    />
                     {conf && (
                       <ConfirmationLine conf={conf} busy={busy} isPending={isPending} onAck={onAcknowledge} />
                     )}

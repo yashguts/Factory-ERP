@@ -200,6 +200,9 @@ src/
       search.ts             globalSearch — Ctrl+K fan-out (jobs+items+programs)
       dispatch.ts           Job dispatch: getJobDispatchSummary (required/sent/
                             left), createDispatch, deleteDispatch, status badges
+      crm-dispatch.ts       sendDispatchToCrm: tells the Ricardo CRM about a saved
+                            dispatch (called by the Dispatch window, not by
+                            createDispatch)
       operations.ts         Programs CRUD, sketch upload, audit toggle
       item-bom.ts           Item parts list (Built-from/Assembly parts), loose-part
                             search + promote, getSubassemblies
@@ -678,6 +681,12 @@ Don't add new code that reads or writes `lookup_key` for display — use
   second/full → `full_material`), forward-only — set in `createDispatch`
   (direct `jobs.stage` write; does not touch the locked createJob/updateJob).
   Undo does not regress the stage (edit it manually if needed).
+- **Recording a dispatch also moves the job in the Ricardo CRM** to Material
+  Dispatched (migration 084). The CRM decides (`erp_mark_dispatched` there: 2nd
+  phase / entire job only, forward only, from Production Initiated or Clearance)
+  and its answer is kept in `job_dispatches.crm_move_state` / `crm_move_detail`
+  and shown on the dispatch, with **Send to CRM** when it can be tried again.
+  Undo does not move the CRM back. LT Elevator CRM jobs are `na`.
 - Jobs list shows a **Dispatch** column badge (Dispatched / Partial / —) via
   `getJobsDispatchStatus`.
 
